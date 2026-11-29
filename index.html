@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#3498db">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trio">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Trio Optellen en Aftrekken</title>
+
+<style>
+body{
+    font-family:Arial,sans-serif;
+    background:#f4f9ff;
+    margin:0;
+    padding:20px;
+    text-align:center;
+    color:#2c3e50;
+}
+
+.container{
+    max-width:950px;
+    margin:auto;
+    background:white;
+    border-radius:20px;
+    padding:20px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.15);
+}
+
+h1{
+    color:#3498db;
+}
+
+.doel{
+    font-size:3rem;
+    font-weight:bold;
+    color:#27ae60;
+    margin:15px 0;
+}
+
+.grid{
+    display:grid;
+    grid-template-columns:repeat(7,70px);
+    gap:8px;
+    justify-content:center;
+    margin:20px auto;
+}
+
+.cel{
+    width:70px;
+    height:70px;
+    background:#eaf3ff;
+    border:3px solid #cde0ff;
+    border-radius:12px;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-size:2rem;
+    font-weight:bold;
+    cursor:pointer;
+    position:relative;
+    transition:0.2s;
+}
+
+.cel:hover{
+    transform:scale(1.05);
+}
+
+.g1{
+    background:#a8d8ff;
+    border-color:#3498db;
+}
+
+.g2{
+    background:#ffe39c;
+    border-color:#f39c12;
+}
+
+.g3{
+    background:#bff5c8;
+    border-color:#27ae60;
+}
+
+.volgorde{
+    position:absolute;
+    top:3px;
+    right:5px;
+    font-size:0.8rem;
+    color:#e74c3c;
+    font-weight:bold;
+}
+
+.rekensom{
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-top:20px;
+    font-size:2rem;
+}
+
+.vak{
+    width:70px;
+    height:60px;
+    border:3px dashed #bbbbbb;
+    border-radius:10px;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    background:white;
+    font-weight:bold;
+}
+
+select{
+    font-size:1.6rem;
+    padding:6px 10px;
+    border-radius:10px;
+}
+
+button{
+    padding:12px 18px;
+    margin:8px;
+    border:none;
+    border-radius:10px;
+    color:white;
+    cursor:pointer;
+    font-size:1rem;
+}
+
+.btn-controle{
+    background:#27ae60;
+}
+
+.btn-onmogelijk{
+    background:#e74c3c;
+}
+
+.btn-wissen{
+    background:#f39c12;
+}
+
+.btn-nieuw{
+    background:#3498db;
+}
+
+#feedback{
+    min-height:40px;
+    margin-top:15px;
+    font-size:1.4rem;
+    font-weight:bold;
+}
+
+
+/* PWA / gsm & iPad */
+html{-webkit-text-size-adjust:100%;}
+body{padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));}
+.cel,button,select{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
+@media (max-width:600px){
+    .container{padding:14px 10px;}
+    .grid{grid-template-columns:repeat(7,1fr);gap:5px;width:100%;}
+    .cel{width:auto;height:auto;aspect-ratio:1;font-size:clamp(1.1rem,6vw,2rem);border-width:2px;}
+    .doel{font-size:2.4rem;}
+    .vak{width:56px;height:52px;}
+    .rekensom{font-size:1.6rem;gap:6px;}
+    button{padding:11px 12px;margin:5px;}
+}
+@media (hover:none){ .cel:hover{transform:none;} }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<h1>🧩 Trio</h1>
+
+<p>
+Klik 3 aangrenzende getallen aan.<br>
+Maak het doelgetal met optellen en aftrekken.
+</p>
+
+<div class="doel" id="doel"></div>
+
+<div id="rooster" class="grid"></div>
+
+<div class="rekensom">
+
+<div id="vak1" class="vak">?</div>
+
+<select id="op1">
+<option value="+">+</option>
+<option value="-">−</option>
+</select>
+
+<div id="vak2" class="vak">?</div>
+
+<select id="op2">
+<option value="+">+</option>
+<option value="-">−</option>
+</select>
+
+<div id="vak3" class="vak">?</div>
+
+</div>
+
+<br>
+
+<button class="btn-controle" onclick="controleer()">✅ Verbeter</button>
+<button class="btn-onmogelijk" onclick="controleerOnmogelijk()">❓ Trio niet mogelijk</button>
+<button class="btn-wissen" onclick="wisSelectie()">🧹 Wissen</button>
+<button class="btn-nieuw" onclick="nieuwSpel()">🔄 Nieuw spel</button>
+
+<div id="feedback"></div>
+
+</div>
+
+<script>
+
+let rooster=[];
+let gekozen=[];
+let doel=0;
+
+function random(min,max){
+    return Math.floor(Math.random()*(max-min+1))+min;
+}
+
+function nieuwSpel(){
+
+    rooster=[];
+    gekozen=[];
+
+    document.getElementById("feedback").innerHTML="";
+
+    document.getElementById("vak1").innerHTML="?";
+    document.getElementById("vak2").innerHTML="?";
+    document.getElementById("vak3").innerHTML="?";
+
+    let roosterDiv=document.getElementById("rooster");
+    roosterDiv.innerHTML="";
+
+    for(let i=0;i<49;i++){
+
+        let getal=random(1,9);
+        rooster.push(getal);
+
+        let cel=document.createElement("div");
+        cel.className="cel";
+        cel.innerHTML=getal;
+
+        cel.addEventListener("click",function(){
+            kiesTegel(i,cel);
+        });
+
+        roosterDiv.appendChild(cel);
+    }
+
+    maakDoelgetal();
+}
+
+function maakDoelgetal(){
+
+    let oplossingen=[];
+
+    for(let i=0;i<49;i++){
+
+        let r=Math.floor(i/7);
+        let k=i%7;
+
+        let buren=[];
+
+        if(r>0) buren.push(i-7);
+        if(r<6) buren.push(i+7);
+        if(k>0) buren.push(i-1);
+        if(k<6) buren.push(i+1);
+
+        for(let j of buren){
+
+            let r2=Math.floor(j/7);
+            let k2=j%7;
+
+            let buren2=[];
+
+            if(r2>0) buren2.push(j-7);
+            if(r2<6) buren2.push(j+7);
+            if(k2>0) buren2.push(j-1);
+            if(k2<6) buren2.push(j+1);
+
+            for(let l of buren2){
+
+                if(l===i) continue;
+
+                let a=rooster[i];
+                let b=rooster[j];
+                let c=rooster[l];
+
+                let resultaten=[
+                    a+b+c,
+                    a+b-c,
+                    a-b+c,
+                    a-b-c
+                ];
+
+                resultaten.forEach(res=>{
+                    if(res>=0 && res<=10){
+                        oplossingen.push(res);
+                    }
+                });
+            }
+        }
+    }
+
+    if(oplossingen.length===0){
+        doel=random(0,10);
+    }
+    else{
+        doel=oplossingen[random(0,oplossingen.length-1)];
+    }
+
+    document.getElementById("doel").innerHTML="🎯 "+doel;
+}
+
+function kiesTegel(index,element){
+
+    if(gekozen.length>=3) return;
+
+    if(gekozen.some(x=>x.index===index)) return;
+
+    let rij=Math.floor(index/7);
+    let kol=index%7;
+
+    if(gekozen.length>0){
+
+        let vorige=gekozen[gekozen.length-1];
+
+        let afstand=
+            Math.abs(vorige.rij-rij)+
+            Math.abs(vorige.kol-kol);
+
+        if(afstand!==1){
+
+            document.getElementById("feedback").innerHTML=
+            "↔️ Kies een tegel naast het vorige getal.";
+            return;
+        }
+    }
+
+    gekozen.push({
+        index:index,
+        rij:rij,
+        kol:kol,
+        waarde:rooster[index]
+    });
+
+    let nr=gekozen.length;
+
+    element.classList.add("g"+nr);
+
+    element.innerHTML=
+        rooster[index]+
+        "<div class='volgorde'>"+nr+"</div>";
+
+    document.getElementById("vak"+nr).innerHTML=
+        rooster[index];
+}
+
+function wisSelectie(){
+
+    gekozen=[];
+
+    document.getElementById("vak1").innerHTML="?";
+    document.getElementById("vak2").innerHTML="?";
+    document.getElementById("vak3").innerHTML="?";
+
+    document.getElementById("feedback").innerHTML="";
+
+    document.querySelectorAll(".cel").forEach((cel,index)=>{
+
+        cel.className="cel";
+        cel.innerHTML=rooster[index];
+
+    });
+}
+
+function controleer(){
+
+    if(gekozen.length!==3){
+
+        document.getElementById("feedback").innerHTML=
+        "⚠️ Kies eerst 3 tegels.";
+        return;
+    }
+
+    let a=gekozen[0].waarde;
+    let b=gekozen[1].waarde;
+    let c=gekozen[2].waarde;
+
+    let resultaat=a;
+
+    if(document.getElementById("op1").value==="+"){
+        resultaat+=b;
+    }
+    else{
+        resultaat-=b;
+    }
+
+    if(document.getElementById("op2").value==="+"){
+        resultaat+=c;
+    }
+    else{
+        resultaat-=c;
+    }
+
+    if(resultaat===doel){
+
+        document.getElementById("feedback").innerHTML=
+        "🎉 Proficiat! Helemaal juist!";
+    }
+    else{
+
+        document.getElementById("feedback").innerHTML=
+        "😊 Nog eens proberen.";
+    }
+}
+
+function heeftOplossing(){
+
+    for(let i=0;i<49;i++){
+
+        let r=Math.floor(i/7);
+        let k=i%7;
+
+        let buren=[];
+
+        if(r>0) buren.push(i-7);
+        if(r<6) buren.push(i+7);
+        if(k>0) buren.push(i-1);
+        if(k<6) buren.push(i+1);
+
+        for(let j of buren){
+
+            let r2=Math.floor(j/7);
+            let k2=j%7;
+
+            let buren2=[];
+
+            if(r2>0) buren2.push(j-7);
+            if(r2<6) buren2.push(j+7);
+            if(k2>0) buren2.push(j-1);
+            if(k2<6) buren2.push(j+1);
+
+            for(let l of buren2){
+
+                if(l===i) continue;
+
+                let a=rooster[i];
+                let b=rooster[j];
+                let c=rooster[l];
+
+                if(
+                    a+b+c===doel ||
+                    a+b-c===doel ||
+                    a-b+c===doel ||
+                    a-b-c===doel
+                ){
+                    return true;
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+function controleerOnmogelijk(){
+
+    if(heeftOplossing()){
+
+        document.getElementById("feedback").innerHTML=
+        "🤔 Er bestaat nog een oplossing.";
+    }
+    else{
+
+        document.getElementById("feedback").innerHTML=
+        "✅ Correct! Er is geen trio mogelijk.";
+    }
+}
+
+nieuwSpel();
+
+</script>
+
+<script>
+if("serviceWorker" in navigator){
+    window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js"));
+}
+</script>
+</body>
+</html>
